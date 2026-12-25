@@ -39,3 +39,16 @@ The use-case table was not present in the repository, so the noun decisions belo
 Catalogue is the set of all books and copies, not a separate class in this model. Notice is a message that is sent, not a stored entity needed by these use cases. The payment gateway is an external service, not part of the library domain model.
 
 ![Task 1 domain class diagram](diagrams/task1-domain.png)
+
+## Task 2: Associations, multiplicity and navigability
+
+Book can reach its copies, and copies belong to one book record. This is aggregation rather than composition: a copy is part of a book's catalog offering, but it can be acquired, lost, or withdrawn independently, and deleting a bibliographic record must not implicitly delete the physical-copy record. A loan can be reached from its member for UC-03, and the bidirectional association also lets UC-04 navigate from a loan back to its member; this is a plain association because a member does not own the lifecycle of the loan and loan history is retained independently.
+
+| Pair | Part exists alone? | Shared? | Who creates? | Delete cascades? | Decision |
+|---|---|---|---|---|---|
+| Book / Copy | No; a copy needs a book description. | No; a copy belongs to one book. | The library creates or acquires copies independently of creating the book record. | No; withdrawing or deleting a book record does not automatically delete a copy record. | Aggregation (`o--`); whole-part grouping, but not lifecycle ownership. |
+| Member / Loan | No; a loan identifies the member responsible. | No; each loan has one member. | A loan is created as a lending transaction, not by the member as its owner. | No; loan history remains after a member record is removed. | Plain association; there is no whole-part lifecycle relationship. |
+
+The Book-to-Copy association is navigable from Book to Copy. Member and Loan are navigable in both directions: the member can reach active loans for UC-03, and a loan can reach its member for UC-04. Other associations point from the record that needs to find the related object; Reservation queues for each Book are ordered first come, first served.
+
+![Task 2 associations diagram](diagrams/task2-associations.png)
