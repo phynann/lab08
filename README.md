@@ -52,3 +52,55 @@ Book can reach its copies, and copies belong to one book record. This is aggrega
 The Book-to-Copy association is navigable from Book to Copy. Member and Loan are navigable in both directions: the member can reach active loans for UC-03, and a loan can reach its member for UC-04. Other associations point from the record that needs to find the related object; Reservation queues for each Book are ordered first come, first served.
 
 ![Task 2 associations diagram](diagrams/task2-associations.png)
+
+## Task 4: Packages and implementation mapping
+
+The design is organised into five namespaces with inward-pointing dependencies (see `diagrams/task4-packages.mmd`):
+
+| Namespace | Contents | Depends on |
+|---|---|---|
+| `web` | `LoanController`, `MemberController`, DTO records (`LoanDto`, `MemberDto`) | service |
+| `service` | `LoanService`, `FineService`, `NotificationService` | domain only |
+| `domain` | entities, records, value objects, sealed `BorrowResult`, repository/notification/payment/fee **ports** (interfaces) | nothing (JDK + Jakarta Persistence only) |
+| `repository` | Spring Data adapters (`JpaLoanRepository`, `JpaMemberRepository`, `JpaCopyRepository`) | domain (realises the ports) |
+| `infrastructure` | `EmailChannel`, `SmsChannel`, `StripePaymentGateway` | domain (realises the ports) |
+
+Rules enforced by the package structure:
+* **No arrow leaves domain:** no domain class references a class outside the domain package.
+* **Service never points at repository or infrastructure:** use cases talk to domain ports; Spring Data adapters and infrastructure adapters realise those ports.
+
+The domain package is implemented in Java 25 with records, a sealed result type and JPA annotations. `MemberLoanLimitTest` (4 tests) and `FeePolicyTest` (4 tests) run with plain JUnit, no Spring context.
+
+![Task 4 package diagram](diagrams/task4-packages.mmd)
+
+### Diagram → Java → JPA translation
+
+| Diagram element | Java construct | JPA annotation |
+|---|---|---|
+| `Member` abstract root | `abstract class Member` | `@Entity` + `@Inheritance(strategy = InheritanceType.JOINED)` |
+| `Student` / `Staff` subtypes | `class Student extends Member` / `class Staff extends Member` | `@Entity` (joined subclass tables; subclass `id` is the FK to `member`) |
+| `Member.email : Email` | `@Embedded private Email email` | `@Embedded` on field + `@Embeddable record Email` |
+| `Money` value object (amount + currency) | `@Embeddable record Money` | `@Embeddable` (embed into any entity attribute with `@Embedded`) |
+| `Book "1" *-- "1..*" Copy` composition | `List<Copy> copies`, whole creates the part | `@OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)` + `@JoinColumn(name = "book_isbn")` |
+| `Copy` → `Book` multiplicity 1 | FK column `book_isbn` on `copy` | `@JoinColumn(name = "book_isbn", nullable = false)` (unidirectional one-to-many join column) |
+| `Loan` → `Member` multiplicity 1 | `@ManyToOne Member member` | `@ManyToOne(optional = false)` |
+| `Loan` → `Copy` multiplicity 1 | `@ManyToOne Copy copy` | `@ManyToOne(optional = false)` |
+| `Copy.status : CopyStatus` | `private CopyStatus status` | `@Enumerated(EnumType.STRING)` |
+| `Loan.id`, `Copy.barcode` primary keys | `@Id private UUID id` / `@Id private String barcode` | `@Id` |
+| `Member.loans` navigable 0..* | `@OneToMany(mappedBy = "member") List<Loan> loans` | `@OneToMany(mappedBy = "member")` |
+
+### Deviations JPA forced on the model
+
+1. **Entities cannot be records:** `Member`, `Student`, `Staff`, `Book`, `Copy`, `Loan` are ordinary (non-final) classes, not records — JPA requires a non-final class with a no-arg constructor to mutate fields via reflection. Only value objects and results are records (`Email`, `Money`, `LoanDto`, `MemberDto`, `Borrowed`, `Rejected`, `StandardFeePolicy`).
+2. **Protected no-arg constructors:** every entity has a `protected Xxx()` constructor used only by JPA (e.g. `protected Member()`, `protected Student()`).
+3. **Mutable collections are fields, not record components:** `loans` and `copies` are `ArrayList` fields initialised inline, because record components are final and JPA needs to populate the collection after construction.
+4. **Joined inheritance key:** `student` and `staff` tables reuse `member.id` as primary key and foreign key (`references member`), so no surrogate key is generated for subtypes.
+5. **Identifier assignment:** IDs are assigned by the application (`UUID.randomUUID()` in `Member.borrow`); no `@GeneratedValue` is used.
+6. **Composition is unidirectional:** `Copy` does not navigate back to `Book`; the `@JoinColumn(name = "book_isbn")` lives on `Book.copies`, so the FK column physically resides on the `copy` table.
+
+### Running
+
+```bash
+mvn -q test                                   # 4 + 4 domain tests, no Spring
+mvn -q spring-boot:run -Dspring.jpa.show-sql=true   # H2, DDL logged to console
+```

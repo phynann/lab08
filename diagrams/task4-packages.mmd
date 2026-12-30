@@ -1,0 +1,92 @@
+classDiagram
+    direction LR
+
+    subgraph web ["web · controllers, DTOs"]
+        direction TB
+        class LoanController
+        class MemberController
+        class LoanDto <<record>>
+        class MemberDto <<record>>
+    end
+
+    subgraph service ["service · use cases"]
+        direction TB
+        class LoanService
+        class FineService
+        class NotificationService
+    end
+
+    subgraph domain ["domain · entities, records, ports · imports nothing"]
+        direction TB
+        class Member
+        class Student
+        class Staff
+        class Book
+        class Copy
+        class Loan
+        class CopyStatus <<enumeration>>
+        class Money <<record>>
+        class Email <<record>>
+        <<sealed interface>> BorrowResult
+        class Borrowed <<record>>
+        class Rejected <<record>>
+        interface LoanRepository
+        interface MemberRepository
+        interface CopyRepository
+        interface NotificationChannel
+        interface PaymentGateway
+        interface FeePolicy
+    end
+
+    subgraph repository ["repository · Spring Data adapters"]
+        direction TB
+        interface JpaLoanRepository
+        interface JpaMemberRepository
+        interface JpaCopyRepository
+    end
+
+    subgraph infrastructure ["infrastructure · mail, SMS, Stripe"]
+        direction TB
+        class EmailChannel
+        class SmsChannel
+        class StripePaymentGateway
+    end
+
+    %% web layer: talks to service only
+    LoanController --> LoanService
+    MemberController --> LoanService
+    LoanController --> LoanDto
+    MemberController --> MemberDto
+
+    %% service layer: depends on domain only (domain holds the repository ports)
+    LoanService --> Member
+    LoanService --> Loan
+    LoanService --> Copy
+    LoanService --> LoanRepository
+    LoanService --> MemberRepository
+    LoanService --> CopyRepository
+    FineService --> Loan
+    FineService --> FeePolicy
+    FineService --> LoanRepository
+    NotificationService --> Member
+    NotificationService --> NotificationChannel
+
+    %% repository and infrastructure realize the domain ports
+    JpaLoanRepository ..|> LoanRepository
+    JpaLoanRepository --> Loan
+    JpaMemberRepository ..|> MemberRepository
+    JpaMemberRepository --> Member
+    JpaCopyRepository ..|> CopyRepository
+    JpaCopyRepository --> Copy
+
+    EmailChannel ..|> NotificationChannel
+    SmsChannel ..|> NotificationChannel
+    StripePaymentGateway ..|> PaymentGateway
+
+    %% domain internals (no arrow leaves this package)
+    Student <|-- Member
+    Staff <|-- Member
+    Book *-- Copy
+    Member --> Loan
+    Loan --> Member
+    Loan --> Copy
