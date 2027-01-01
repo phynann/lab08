@@ -1,0 +1,173 @@
+classDiagram
+  direction TB
+
+  class Book {
+    -isbn: Isbn
+    -title: String
+    -authors: List~String~
+    -publishedYear: int
+  }
+  class Copy {
+    -barcode: String
+    -shelf: String
+    -status: CopyStatus
+    +markLost() void
+  }
+  class CopyStatus {
+    <<enumeration>>
+    AVAILABLE
+    ON_LOAN
+    RESERVED
+    LOST
+    WITHDRAWN
+  }
+  class Member {
+    <<abstract>>
+    -name: String
+    -email: Email
+    +maxLoans()* int
+    +loanPeriodDays()* int
+    +canBorrow() boolean
+  }
+  class Student {
+    -studentNo: String
+    -programme: String
+    +maxLoans() int
+    +loanPeriodDays() int
+  }
+  class Staff {
+    -department: String
+    +maxLoans() int
+    +loanPeriodDays() int
+  }
+  class Loan {
+    -loanId: String
+    -borrowedOn: LocalDate
+    -dueOn: LocalDate
+    -returnedOn: LocalDate
+    +isOverdue(today: LocalDate) boolean
+    +daysLate(today: LocalDate) long
+  }
+  class Reservation {
+    -reservationId: String
+    -requestedOn: LocalDate
+    -status: ReservationStatus
+  }
+  class ReservationStatus {
+    <<enumeration>>
+    ACTIVE
+    FULFILLED
+    CANCELLED
+    EXPIRED
+  }
+  class Fine {
+    -amount: Money
+    -issuedOn: LocalDate
+    -paid: boolean
+    +markPaid() void
+  }
+  class Librarian {
+    -staffId: String
+    -name: String
+    -email: Email
+  }
+  class Money {
+    <<record>>
+    -amount: BigDecimal
+    -currency: String
+    +times(factor: long) Money
+    +add(other: Money) Money
+    +isPositive() boolean
+  }
+  class Isbn {
+    <<record>>
+    -value: String
+  }
+  class Email {
+    <<record>>
+    -value: String
+  }
+
+  class NotificationChannel {
+    <<interface>>
+    +send(to: Member, n: Notification) void
+    +supports(pref: ContactPreference) boolean
+  }
+  class EmailChannel {
+    +send(to: Member, n: Notification) void
+    +supports(pref: ContactPreference) boolean
+  }
+  class SmsChannel {
+    +send(to: Member, n: Notification) void
+    +supports(pref: ContactPreference) boolean
+  }
+  class NotificationService
+  class ContactPreference {
+    <<enumeration>>
+    EMAIL
+    SMS
+  }
+  class Notification {
+    <<record>>
+    -subject: String
+    -body: String
+  }
+
+  class FeePolicy {
+    <<abstract>>
+    +compute(loan: Loan, today: LocalDate) Money
+    #fee(daysLate: long)* Money
+    #cap()* Money
+  }
+  class DailyFeePolicy {
+    #fee(daysLate: long) Money
+    #cap() Money
+  }
+  class FlatFeePolicy {
+    #fee(daysLate: long) Money
+    #cap() Money
+  }
+  class FineService
+
+  class PaymentGateway {
+    <<interface>>
+    +charge(amount: Money, token: String) Receipt
+  }
+  class StripePaymentGateway {
+    +charge(amount: Money, token: String) Receipt
+  }
+  class Receipt {
+    <<record>>
+    -transactionId: String
+    -amount: Money
+  }
+
+  %% Domain associations (from Task 2)
+  Book "1" o--> "1..*" Copy : copies
+  Member "1" <--> "0..*" Loan : activeLoans / member
+  Loan "0..*" --> "1" Copy : copy
+  Loan "0..*" --> "1" Librarian : issuedBy
+  Reservation "0..*" --> "1" Book : book
+  Reservation "0..3" --> "1" Member : holder
+  Fine "0..1" --> "1" Loan : loan
+  Fine "0..*" --> "1" Member : openFines
+
+  %% Generalization: Member hierarchy
+  Member <|-- Student
+  Member <|-- Staff
+
+  %% Interface realization: NotificationChannel
+  NotificationChannel <|.. EmailChannel
+  NotificationChannel <|.. SmsChannel
+  NotificationService "1" --> "1..*" NotificationChannel : channels
+
+  %% Generalization: FeePolicy template method hierarchy
+  FeePolicy <|-- DailyFeePolicy
+  FeePolicy <|-- FlatFeePolicy
+  FineService --> FeePolicy : policy
+
+  %% Interface realization: PaymentGateway
+  PaymentGateway <|.. StripePaymentGateway
+  FineService --> PaymentGateway : gateway
+
+  note for Book "Reservations are {ordered} per Book: first come, first served"

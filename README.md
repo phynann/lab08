@@ -52,3 +52,9 @@ Book can reach its copies, and copies belong to one book record. This is aggrega
 The Book-to-Copy association is navigable from Book to Copy. Member and Loan are navigable in both directions: the member can reach active loans for UC-03, and a loan can reach its member for UC-04. Other associations point from the record that needs to find the related object; Reservation queues for each Book are ordered first come, first served.
 
 ![Task 2 associations diagram](diagrams/task2-associations.png)
+
+## Task 3: Generalization, interfaces and abstract classes
+
+`Member` is modeled as an abstract class rather than an interface because `Student` and `Staff` share core state (`name`, `email`, and `activeLoans`), a protected constructor invariant, and concrete shared behavior (`canBorrow()`, which delegates polymorphically to `maxLoans()`) along a true *is-a* hierarchy where no generic `Member` should be instantiated directly. By contrast, `NotificationChannel` is modeled as an interface rather than an abstract class because `EmailChannel` and `SmsChannel` represent unrelated delivery mechanisms with no shared domain state or implementation—only a behavioral capability contract (`supports(ContactPreference)` and `send(Member, Notification)`) that decouples `NotificationService` from concrete providers and keeps implementations free to inherit elsewhere.
+
+![Task 3 hierarchy diagram](diagrams/task3-hierarchy.png)
