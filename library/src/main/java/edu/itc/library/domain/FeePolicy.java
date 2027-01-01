@@ -7,4 +7,9 @@ public interface FeePolicy {
     Money dailyRate();
 
     Money overdueFine(LocalDate dueOn, LocalDate today);
+
+    /** Fine for one loan. A policy may override this to look at the borrower. */
+    default Money fineFor(Loan loan, LocalDate today) {
+        return overdueFine(loan.dueOn(), today);
+    }
 }

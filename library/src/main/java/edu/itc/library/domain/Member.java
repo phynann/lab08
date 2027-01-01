@@ -44,6 +44,9 @@ public abstract class Member {
     /** Loan period in days, decided by the concrete subtype. */
     public abstract int loanPeriodDays();
 
+    /** Whether this member is excused from overdue fines. */
+    public boolean isFineExempt() { return false; }
+
     /** Currently outstanding loans (not yet returned). */
     public List<Loan> activeLoans() {
         return loans.stream().filter(l -> l.returnedOn() == null).toList();

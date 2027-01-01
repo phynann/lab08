@@ -1,0 +1,92 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+  direction LR
+  namespace service {
+    class LoanService
+    class FineService {
+      +assess(loan: Loan, today: LocalDate) Optional~Money~
+    }
+    class NotificationService
+    class CatalogueService
+    class ReportService
+    class MemberService
+  }
+  namespace domain {
+    class LoanRepository { <<interface>> }
+    class MemberRepository { <<interface>> }
+    class CopyRepository { <<interface>> }
+    class FineRepository { <<interface>> }
+    class BookRepository { <<interface>> }
+    class Notifier { <<interface>> }
+    class NotificationChannel {
+      <<interface>>
+      +supports(member: Member) boolean
+      +send(member: Member, message: String) void
+    }
+    class PaymentGateway { <<interface>> }
+    class FeePolicy {
+      <<interface>>
+      +fineFor(loan: Loan, today: LocalDate) Money
+    }
+    class CatalogueExporter { <<interface>> }
+    class ReportWriter { <<interface>> }
+    class DailyFeePolicy
+    class Member {
+      <<abstract>>
+      +maxLoans()* int
+      +loanPeriodDays()* int
+      +isFineExempt() boolean
+    }
+    class Student
+    class Staff
+  }
+  namespace repository {
+    class JpaLoanRepository
+    class JpaMemberRepository
+    class JpaCopyRepository
+    class JpaFineRepository
+    class JpaBookRepository
+  }
+  namespace infrastructure {
+    class EmailChannel
+    class SmsChannel
+    class StripePaymentGateway
+    class CsvCatalogueWriter
+    class PdfReportWriter
+  }
+
+  LoanService --> LoanRepository
+  LoanService --> MemberRepository
+  LoanService --> CopyRepository
+  LoanService --> Notifier
+  FineService --> LoanRepository
+  FineService --> FineRepository
+  FineService --> FeePolicy
+  FineService --> PaymentGateway
+  NotificationService --> LoanRepository
+  NotificationService --> "1..*" NotificationChannel
+  CatalogueService --> BookRepository
+  CatalogueService --> CatalogueExporter
+  ReportService --> LoanRepository
+  ReportService --> ReportWriter
+  MemberService --> MemberRepository
+  MemberService --> Notifier
+
+  NotificationService ..|> Notifier
+  DailyFeePolicy ..|> FeePolicy
+  Member <|-- Student
+  Member <|-- Staff
+
+  LoanRepository <|.. JpaLoanRepository
+  MemberRepository <|.. JpaMemberRepository
+  CopyRepository <|.. JpaCopyRepository
+  FineRepository <|.. JpaFineRepository
+  BookRepository <|.. JpaBookRepository
+  NotificationChannel <|.. EmailChannel
+  NotificationChannel <|.. SmsChannel
+  PaymentGateway <|.. StripePaymentGateway
+  CatalogueExporter <|.. CsvCatalogueWriter
+  ReportWriter <|.. PdfReportWriter

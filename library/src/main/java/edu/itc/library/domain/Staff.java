@@ -22,4 +22,7 @@ public class Staff extends Member {
 
     @Override
     public int loanPeriodDays() { return 21; }
+
+    @Override
+    public boolean isFineExempt() { return true; }
 }

@@ -89,6 +89,32 @@ The domain package is implemented in Java 25 with records, a sealed result type 
 | `Loan.id`, `Copy.barcode` primary keys | `@Id private UUID id` / `@Id private String barcode` | `@Id` |
 | `Member.loans` navigable 0..* | `@OneToMany(mappedBy = "member") List<Loan> loans` | `@OneToMany(mappedBy = "member")` |
 
+## Task 5: SOLID review of LibraryManager
+
+The original class is kept in `library/legacy/LibraryManager.java`, marked `@Deprecated`. It is outside `src/` because it is a partial listing that does not compile. It declares eight operations (the task text says nine).
+
+![Before](diagrams/task5-before.png)
+
+### Smells
+
+| Smell | SOLID | Why it is a problem |
+|---|---|---|
+| SQL, mail, SMS, payment, PDF and CSV in one class | SRP | Unrelated reasons to change all edit the same file. |
+| `"STUDENT"` / `"STAFF"` string switch | OCP | A new member type means editing `borrow`. |
+| Fields typed as `StripeClient`, `TwilioClient`, `JdbcTemplate` | DIP | Business rules depend on vendors and cannot be tested without them. |
+| `if pref == 'SMS'` branch | OCP | A new channel means editing `sendOverdueNotices`. |
+| Fine rate, cap and staff exemption hard-coded beside SQL | SRP, OCP | Changing pricing means editing the manager. |
+| Fine rule lives in three places | SRP | No single owner, so the copies can drift apart. |
+| Every client gets all operations | ISP | A caller that only borrows also depends on reports and payments. |
+
+### After
+
+![After](diagrams/task5-after.png)
+
+This is the target design. Only `FineService.assess`, `DailyFeePolicy` and the bean are implemented in this task.
+
+No service has more than four associations. `LoanService` reaches
+
 ### Deviations JPA forced on the model
 
 1. **Entities cannot be records:** `Member`, `Student`, `Staff`, `Book`, `Copy`, `Loan` are ordinary (non-final) classes, not records — JPA requires a non-final class with a no-arg constructor to mutate fields via reflection. Only value objects and results are records (`Email`, `Money`, `LoanDto`, `MemberDto`, `Borrowed`, `Rejected`, `StandardFeePolicy`).
